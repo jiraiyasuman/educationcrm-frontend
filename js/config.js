@@ -1,4 +1,4 @@
-export const API_ORIGIN = 'http://localhost:8081';
+export const API_ORIGIN = 'https://educationcrm-backend-production.up.railway.app';
 export const API_PREFIX = '/api/v1';
 export const ROLE = Object.freeze({ ADMIN:'ADMIN', EMPLOYEE:'EMPLOYEE', STUDENT:'STUDENT' });
 export const ROLE_LABEL = Object.freeze({ ADMIN:'Administrator', EMPLOYEE:'Employee', STUDENT:'Student' });

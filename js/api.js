@@ -38,7 +38,7 @@ export async function request(path,{method='GET',body,query,publicRequest=false,
   try {
     response=await fetch(url,{method,headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
       body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body),signal:controller.signal});
-  } catch(e) { if(signal?.aborted)throw e; throw new ApiError('Unable to reach the API. Check Spring Boot, port 8081 and CORS settings.'); }
+  } catch(e) { if(signal?.aborted)throw e; throw new ApiError('Unable to reach the API. Check the Railway backend deployment and CORS settings.'); }
   finally {clearTimeout(timer);signal?.removeEventListener('abort',onAbort);}
   let data=null; const text=await response.text();
   if(text){try{data=JSON.parse(text);}catch{if(response.ok)throw new ApiError('Unexpected response from the server.',response.status);}}

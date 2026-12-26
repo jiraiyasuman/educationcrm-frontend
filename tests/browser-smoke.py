@@ -39,7 +39,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(headless=True,args=['--no-sandbox'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
  page=b.new_page(viewport={'width':1440,'height':1000})
  page.on('pageerror',lambda e:errors.append(str(e)))
- page.route('**/*',lambda r:mock(r) if '/api/v1/' in r.request.url and 'localhost:8081' in r.request.url else r.fulfill(status=404,body='') if 'localhost:8081/uploads/' in r.request.url else r.abort() if r.request.url.startswith('https://') else r.continue_())
+ page.route('**/*',lambda r:mock(r) if '/api/v1/' in r.request.url and 'educationcrm-backend-production.up.railway.app' in r.request.url else r.fulfill(status=404,body='') if 'educationcrm-backend-production.up.railway.app/uploads/' in r.request.url else r.abort() if r.request.url.startswith('https://') else r.continue_())
  page.goto(origin);page.screenshot(path='/tmp/crm-home.png')
  for r in ['ADMIN','EMPLOYEE','STUDENT']:
   page.goto(origin+'/templates/login.html?role='+r.lower());page.locator('input[name=email]').fill('test@example.com');page.locator('input[name=password]').fill('sample-password');page.locator('button[type=submit]').click();page.wait_for_url('**/templates/'+r.lower()+'-dashboard.html')

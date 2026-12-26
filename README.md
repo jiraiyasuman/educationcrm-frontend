@@ -6,18 +6,18 @@ Smart Programming logo are from resources.zip; its old Thymeleaf markup has
 been replaced with standalone client-side pages. No backend secrets are included.
 
 ## Start locally (Windows)
-1. Extract this folder. Start EducationcrmGlobalApplication from STS on port 8081.
-2. Ensure backend .env contains:
+1. Extract this folder. Make sure the Railway deployment at https://educationcrm-backend-production.up.railway.app is running.
+2. Set these variables on the Railway backend for local frontend testing:
    CORS_ALLOWED_ORIGINS=http://127.0.0.1:5500,http://localhost:5500
    RESET_PAGE=http://127.0.0.1:5500/templates/reset-password.html
-   Restart Spring Boot after changes.
+   Redeploy the Railway backend after changes. For a deployed frontend, use its exact HTTPS origin for CORS and its own reset-password page URL.
 3. Open CMD inside this frontend directory and run:
    npm start
    (No npm install is required. Node 18+ is sufficient.)
 4. Open http://127.0.0.1:5500 (do not double-click HTML files).
    Alternative: python -m http.server 5500 --bind 127.0.0.1
 5. For another backend address, edit js/config.js API_ORIGIN and update the
-   node server CSP connect-src / img-src to allow that origin. Deploy both frontend
+   production hosting CSP connect-src / img-src to allow that origin (the included Node development server reads API_ORIGIN automatically). Deploy both frontend
    and backend over HTTPS in production. Keep explicit matching CORS origins.
    Bootstrap, icons and optional font are fetched from pinned CDN URLs; custom
    CSS still gives a usable layout offline. For air-gapped/production deployment
