@@ -115,3 +115,10 @@ Spring Boot service integration, browser screenshots and browser smoke test
 could not be completed in the authoring environment (Chromium binary missing);
 the supplied optional browser test requires local Playwright/Chromium and
 live integration requires your running backend.
+
+## Deploy to Vercel
+- Delete the old root server.mjs from Git (local server moved to scripts/local-server.mjs).
+- Set Framework Preset to Other, Root Directory to the directory containing package.json and vercel.json, Build Command to npm run build, Output Directory to dist.
+- npm run build publishes index.html, templates, assets, css, js only; do not upload backend secrets.
+- Keep the .html extensions in links. The backend API origin is already Railway.
+- Add https://educationcrm-frontend.vercel.app to the Railway CORS_ALLOWED_ORIGINS variable and set PASSWORD_RESET_FRONTEND_URL to https://educationcrm-frontend.vercel.app/templates/reset-password.html.
