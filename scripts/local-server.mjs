@@ -12,7 +12,7 @@ http.createServer((req,res)=>{
     const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
     const type=mime[extname(file)];
     if(!file.startsWith(root+sep)||!type||!statSync(file).isFile()){res.writeHead(404).end('Not found');return;}
-    res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' ${API_ORIGIN} data: https:; connect-src 'self' ${API_ORIGIN}; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`});
+    res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':`default-src 'self'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' ${API_ORIGIN} data: https:; connect-src 'self' ${API_ORIGIN} https://api.razorpay.com https://*.razorpay.com; frame-src https://*.razorpay.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`});
     if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res);
   }catch{res.writeHead(404).end('Not found');}
 }).listen(port,'127.0.0.1',()=>console.log('EducationCRM frontend: http://127.0.0.1:'+port));

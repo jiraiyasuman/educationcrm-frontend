@@ -1,3 +1,4 @@
+import {createCheckout,checkPayment,openPayment,paymentNotice} from './payments.js';
 import {ROLE,ROLE_LABEL,INQUIRY_STATUS,INQUIRY_TYPE,CALL_TYPE,FEEDBACK_STATUS,dashboardUrl,loginUrl} from './config.js';
 import {request,getSession,monitorSession,logoutSession,clearSession,cooldownSeconds} from './api.js';
 import {el,icon,btn,pill,fmt,money,date,empty,alertBox,errorMessage,form,table,img,modal,textDetails,fieldSet} from './ui.js';
@@ -47,8 +48,46 @@ function courses(){
  const target=el('div');let refresh; const makeForm=(existing)=>{const old=existing?.name||'';let d;
  const fields=[{name:'name',label:'Course name',rule:'text',value:old,readonly:Boolean(existing),maxLength:255},{name:'description',label:'Description',type:'textarea',rule:'text',maxLength:255,value:existing?.description||''},{name:'originalPrice',label:'Original price (INR)',rule:'money',value:existing?.originalPrice||''},{name:'discountedPrice',label:'Discounted price (INR)',rule:'discount',value:existing?.discountedPrice||''},{name:'image',label:existing?'Replacement image (optional)':'Course image',type:'file',rule:existing?'optionalImage':'image',help:'JPEG or PNG, up to 5 MB.'}];
  const f=form(fields,async(v)=>{const multi=new FormData();const course={name:v.name,description:v.description,originalPrice:v.originalPrice,discountedPrice:v.discountedPrice};multi.append('course',new Blob([JSON.stringify(course)],{type:'application/json'}));if(v.image?.size)multi.append('image',v.image);await request('/courses',{method:existing?'PUT':'POST',query:existing?{name:old}:undefined,body:multi});d.close();refresh?.();},{label:existing?'Update course':'Create course',columns:2});d=modal(existing?'Edit course':'Add course',f);};
- const render=rows=>rows.length?el('div',{class:'course-grid'},rows.map(c=>el('article',{class:'course-card'},img(c.imageUrl,c.name),el('div',{class:'course-card-body'},el('h3',{},c.name),el('p',{},c.description),el('div',{class:'price-line'},el('strong',{},money(c.discountedPrice)),el('del',{},money(c.originalPrice))),el('div',{class:'course-actions'},btn('Details',()=>detailsDialog('Course details',()=>request('/courses/detail',{query:{name:c.name}}),courseFields)),admin?[btn('Edit',()=>makeForm(c)),btn('Delete',()=>actionDialog('Delete course','Delete '+c.name+'? The backend may reject courses linked to orders.',()=>request('/courses',{method:'DELETE',query:{name:c.name}}),refresh),'danger')]:null))))):empty('No courses have been added yet.');
- root.append(panel(admin?'Course management':'Course catalog',student?'Live catalog. Purchase actions require a verified payment integration on the backend.':'Course details and prices from the backend.',target,[admin?btn('Add course',()=>makeForm(), 'primary','plus-lg'):null,btn('Refresh',()=>refresh?.(),'secondary','arrow-clockwise')]));
+ const purchase=c=>{
+   let d;
+   const message=el('div',{'aria-live':'polite'});
+   const buy=btn('Continue to Razorpay',begin,'primary');
+   const status=btn('Check payment status',check,'secondary');
+   let checkoutId=null,busy=false;
+   let external=false;
+   status.hidden=true;
+   function show(result){
+     checkoutId=result.checkoutId||checkoutId;
+     const notice=paymentNotice(result);
+     message.replaceChildren(alertBox(notice.message,notice.kind));
+     if(external)global.replaceChildren(alertBox(notice.message,notice.kind), result.status==='CONFIRMED'?btn('Open My courses',()=>{location.hash='purchased';},'primary'):result.status==='REVIEW'?null:btn('Check payment status',check,'secondary'));
+     buy.hidden=result.status==='CONFIRMED'||result.status==='PROCESSING'||result.status==='REVIEW';
+     status.hidden=!checkoutId||result.status==='CONFIRMED'||result.status==='REVIEW';
+     if(result.status==='CONFIRMED')refresh?.();
+   }
+   function fail(e){
+     message.replaceChildren(alertBox('Payment could not be confirmed. If you already paid, check its status or reopen this course before trying again. '+errorMessage(e),'info'));
+     status.hidden=!checkoutId;
+     buy.hidden=false;
+     if(external)global.replaceChildren(alertBox('Payment not confirmed. Check status before attempting another payment. '+errorMessage(e),'info'),checkoutId?btn('Check payment status',check,'secondary'):null);
+   }
+   async function run(fn){if(busy)return;busy=true;buy.disabled=true;status.disabled=true;try{await fn();}catch(e){fail(e);}finally{busy=false;buy.disabled=false;status.disabled=false;}}
+   async function begin(){await run(async()=>{
+     const result=await createCheckout(c.id);
+     show(result);
+     if(result.status==='PENDING'&&result.orderId){
+       buy.hidden=true;
+       external=true;
+       d.close(); // Native modal dialogs would otherwise cover the Razorpay iframe.
+       global.replaceChildren(alertBox("Razorpay Checkout is opening. Do not pay again while payment is processing.","info"));
+       await openPayment(result,show,fail);
+     }
+   });}
+   async function check(){if(checkoutId)await run(async()=>show(await checkPayment(checkoutId)));}
+   d=modal('Purchase course',el('div',{},el('h3',{},c.name),el('p',{},'Catalog price: '+money(c.discountedPrice)+'. Your checkout uses the server-confirmed amount. Existing checkout prices are preserved.'),message,el('div',{class:'course-actions'},buy,status)));
+ };
+ const render=rows=>rows.length?el('div',{class:'course-grid'},rows.map(c=>el('article',{class:'course-card'},img(c.imageUrl,c.name),el('div',{class:'course-card-body'},el('h3',{},c.name),el('p',{},c.description),el('div',{class:'price-line'},el('strong',{},money(c.discountedPrice)),el('del',{},money(c.originalPrice))),el('div',{class:'course-actions'},btn('Details',()=>detailsDialog('Course details',()=>request('/courses/detail',{query:{name:c.name}}),courseFields)),admin?[btn('Edit',()=>makeForm(c)),btn('Delete',()=>actionDialog('Delete course','Delete '+c.name+'? The backend may reject courses linked to orders.',()=>request('/courses',{method:'DELETE',query:{name:c.name}}),refresh),'danger')]:student?btn('Buy / resume payment',()=>purchase(c),'primary','credit-card'):null))))):empty('No courses have been added yet.');
+ root.append(panel(admin?'Course management':'Course catalog',student?'Purchase courses securely through Razorpay. Already paid? Resume the same checkout to check your payment.':'Course details and prices from the backend.',target,[admin?btn('Add course',()=>makeForm(), 'primary','plus-lg'):null,btn('Refresh',()=>refresh?.(),'secondary','arrow-clockwise')]));
  refresh=paged(target,'/courses',{},render);
 }
 function accounts(kind){

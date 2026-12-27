@@ -23,6 +23,12 @@ def mock(route):
  elif path.endswith('/forgot-password'):data={'message':'If the account exists, password reset instructions will be sent.'}
  elif path.endswith('/reset-password'):data={'message':'Password updated'}
  elif path.endswith('/logout'):route.fulfill(status=204,headers=headers);return
+ elif path=='/student/payments/checkout':
+  assert route.request.post_data_json=={'courseId':'1'}
+  data={'checkoutId':'test-checkout','status':'PENDING','keyId':'rzp_test_stub','orderId':'order_test_stub','amount':149900,'currency':'INR','courseName':'Core Java'}
+ elif path=='/student/payments/verify':
+  assert route.request.post_data_json=={'checkoutId':'test-checkout','razorpayOrderId':'order_test_stub','razorpayPaymentId':'pay_test_stub','razorpaySignature':'test-signature'}
+  data={'checkoutId':'test-checkout','status':'CONFIRMED'}
  elif path=='/courses/names':data=['Core Java','Spring Boot']
  elif path=='/courses/detail':data=course
  elif path=='/courses':data=paged([course]) if method=='GET' else course
@@ -39,7 +45,12 @@ with sync_playwright() as p:
  b=p.chromium.launch(headless=True,args=['--no-sandbox'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
  page=b.new_page(viewport={'width':1440,'height':1000})
  page.on('pageerror',lambda e:errors.append(str(e)))
- page.route('**/*',lambda r:mock(r) if '/api/v1/' in r.request.url and 'educationcrm-backend-production.up.railway.app' in r.request.url else r.fulfill(status=404,body='') if 'educationcrm-backend-production.up.railway.app/uploads/' in r.request.url else r.abort() if r.request.url.startswith('https://') else r.continue_())
+ def intercept(r):
+  if r.request.url=='https://checkout.razorpay.com/v1/checkout.js':
+   r.fulfill(status=200,content_type='application/javascript',body="window.Razorpay=class {constructor(o){this.o=o;} on(){} open(){this.o.handler({razorpay_order_id:'order_test_stub',razorpay_payment_id:'pay_test_stub',razorpay_signature:'test-signature'});}};")
+   return
+  return mock(r) if '/api/v1/' in r.request.url and 'educationcrm-backend-production.up.railway.app' in r.request.url else r.fulfill(status=404,body='') if 'educationcrm-backend-production.up.railway.app/uploads/' in r.request.url else r.abort() if r.request.url.startswith('https://') else r.continue_()
+ page.route('**/*',intercept)
  page.goto(origin);page.screenshot(path='/tmp/crm-home.png')
  for r in ['ADMIN','EMPLOYEE','STUDENT']:
   page.goto(origin+'/templates/login.html?role='+r.lower());page.locator('input[name=email]').fill('test@example.com');page.locator('input[name=password]').fill('sample-password');page.locator('button[type=submit]').click();page.wait_for_url('**/templates/'+r.lower()+'-dashboard.html')
@@ -68,6 +79,12 @@ with sync_playwright() as p:
    page.locator('#sidebar-nav a[href="#courses"]').click();page.wait_for_selector('.course-card');page.get_by_text('Add course',exact=True).click();page.locator('dialog input[name=name]').fill('Test');page.locator('dialog button[type=submit]').click();assert page.locator('.is-invalid').count()>0;page.locator('dialog').get_by_text('Close',exact=True).click()
   if r=='EMPLOYEE':
    page.locator('#sidebar-nav a[href="#inquiries"]').click();page.get_by_text('New inquiry',exact=True).click();page.wait_for_selector('dialog select[name=interestedCourse]');assert page.locator('dialog select[name=interestedCourse] option').count()==3;page.locator('dialog').get_by_text('Close',exact=True).click()
+  if r=='STUDENT':
+   page.locator('#sidebar-nav a[href="#courses"]').click()
+   page.get_by_role('button',name='Buy / resume payment').click()
+   page.get_by_role('button',name='Continue to Razorpay').click()
+   page.wait_for_function("document.querySelector('#global-message').innerText.includes('Course purchased')")
+   assert any('/student/payments/verify' in url for _,url in calls)
   page.locator('#logout').click();page.wait_for_url('**/templates/login.html?role='+r.lower())
  page.goto(origin+'/templates/reset-password.html#role=student&token='+'a'*43);page.locator('input[name=password]').fill('sample-password');page.locator('button[type=submit]').click();page.wait_for_selector('.success');assert '#' not in page.url
  page.goto(origin+'/templates/register.html');page.locator('input[name=name]').fill('Test Student');page.locator('input[name=email]').fill('test@example.com');page.locator('input[name=phoneno]').fill('9876543210');page.locator('input[name=password]').fill('sample-password');page.locator('button[type=submit]').click();page.wait_for_selector('.success')
@@ -75,4 +92,4 @@ with sync_playwright() as p:
  page.set_viewport_size({'width':390,'height':844});page.goto(origin);page.screenshot(path='/tmp/crm-mobile.png');assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
  b.close()
  assert not errors,errors
- print('PASS: role login/logout, all dashboard routes, add-course validation, inquiry course-name select, reset fragment, registration, forgot-password, mobile no horizontal overflow; API calls:',len(calls))
+ print('PASS: role login/logout, all dashboard routes, add-course validation, inquiry course-name select, reset fragment, registration, forgot-password, mobile no horizontal overflow, mocked student Razorpay checkout and verification; API calls:',len(calls))

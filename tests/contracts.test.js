@@ -32,3 +32,25 @@ test('admin provisioning sends only profile details; email status is preserved',
   }
   clearSession();
 });
+
+test('student payment requests contain course ID only and server verification values',async()=>{
+  const {createCheckout,verifyCheckout,checkPayment,paymentNotice}=await import('../js/payments.js');
+  saveSession({role:ROLE.STUDENT,accessToken:'student-token',expiresIn:900,expiresAt:new Date(Date.now()+900000).toISOString()},ROLE.STUDENT);
+  const calls=[];
+  globalThis.fetch=async(url,options)=>{
+    calls.push({url:String(url),body:options.body?JSON.parse(options.body):null,headers:options.headers});
+    return new Response(JSON.stringify({checkoutId:'checkout-id',status:'PENDING'}),{status:200});
+  };
+  await createCheckout('course-id');
+  await verifyCheckout('checkout-id',{razorpay_order_id:'order_test',razorpay_payment_id:'pay_test',razorpay_signature:'sig'});
+  await checkPayment('checkout-id');
+  assert.deepEqual(calls[0].body,{courseId:'course-id'});
+  assert.equal(calls[0].headers.Authorization,'Bearer student-token');
+  assert.deepEqual(calls[1].body,{checkoutId:'checkout-id',razorpayOrderId:'order_test',razorpayPaymentId:'pay_test',razorpaySignature:'sig'});
+  assert(calls[2].url.endsWith('/checkout-id/status'));
+  assert.equal(paymentNotice({status:'CONFIRMED'}).kind,'success');
+  assert.notEqual(paymentNotice({status:'PENDING'}).kind,'success');
+  assert.notEqual(paymentNotice({status:'PROCESSING'}).kind,'success');
+  assert.notEqual(paymentNotice({status:'REVIEW'}).kind,'success');
+  clearSession();
+});

@@ -11,3 +11,12 @@ The Node static server allows the official Razorpay checkout script and iframe. 
 elsewhere, mirror its Content-Security-Policy on your web server and validate in Test Mode.
 Do not put key secrets in frontend files.
 Run npm test for frontend contracts.
+
+## Vercel and Railway
+This version keeps the Vercel static build (npm run build, dist directory).
+The Razorpay SDK is loaded only when a student continues to checkout.
+The backend API origin is https://educationcrm-backend-production.up.railway.app.
+Deploy the payment-enabled backend and configure RAZORPAY_ENABLED=true,
+RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET on Railway.
+Use test mode and configured signed webhooks. Never add a key secret to Vercel
+or frontend source. Confirm the backend is healthy before testing payment.

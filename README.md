@@ -122,3 +122,6 @@ live integration requires your running backend.
 - npm run build publishes index.html, templates, assets, css, js only; do not upload backend secrets.
 - Keep the .html extensions in links. The backend API origin is already Railway.
 - Add https://educationcrm-frontend.vercel.app to the Railway CORS_ALLOWED_ORIGINS variable and set PASSWORD_RESET_FRONTEND_URL to https://educationcrm-frontend.vercel.app/templates/reset-password.html.
+
+## Student checkout
+See RAZORPAY-PAYMENTS.md for the restored Vercel-compatible Razorpay checkout.
