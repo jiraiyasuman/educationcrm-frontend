@@ -1,3 +1,4 @@
+import {startDashboardClock} from './clock.js';
 import {createCheckout,checkPayment,openPayment,paymentNotice} from './payments.js';
 import {ROLE,ROLE_LABEL,INQUIRY_STATUS,INQUIRY_TYPE,CALL_TYPE,FEEDBACK_STATUS,dashboardUrl,loginUrl} from './config.js';
 import {request,getSession,monitorSession,logoutSession,clearSession,cooldownSeconds} from './api.js';
@@ -15,7 +16,9 @@ const descriptions={courses:'Browse available courses and details.',students:'Fi
 document.querySelector('#role-label').textContent=ROLE_LABEL[role]+' workspace';document.querySelector('#user-role').textContent=ROLE_LABEL[role];
 const nav=document.querySelector('#sidebar-nav');for(const [key,label,i] of menu)nav.append(el('a',{href:'#'+key,'data-route':key},icon(i),label));
 document.querySelector('#menu-toggle').onclick=()=>{const opened=document.querySelector('#sidebar').classList.toggle('open');document.querySelector('#menu-toggle').setAttribute('aria-expanded',String(opened));};
-monitorSession(seconds=>{document.querySelector('#session-time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');});
+// Display wall-clock time independently of the 15-minute JWT session.
+startDashboardClock(document.querySelector('#dashboard-clock'));
+monitorSession();
 document.querySelector('#logout').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await logoutSession();location.replace(loginUrl(role));}catch(err){global.replaceChildren(alertBox('Sign out could not be confirmed by the server. '+errorMessage(err)),btn('Retry sign out',()=>b.click()),btn('Clear this browser session only',()=>{if(confirm('The server has not confirmed token revocation. End this browser session anyway?')){clearSession();location.replace(loginUrl(role));}},'light'));}finally{b.disabled=false;}};
 const heading=(title,description,actions=[])=>el('div',{class:'panel-head'},el('div',{},el('h2',{},title),description?el('p',{},description):null),el('div',{class:'course-actions'},actions));
 const panel=(title,description,body,actions=[])=>el('section',{class:'panel'},heading(title,description,actions),body);
