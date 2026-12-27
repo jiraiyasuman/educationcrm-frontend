@@ -1,6 +1,5 @@
 import {readForm,validateForm} from './validation.js';
-import {imageUrl} from './api.js';
-import {assetUrl} from './config.js';
+import {courseImageSources} from './course-images.js';
 export function el(tag,attrs={},...children){
   const n=document.createElement(tag);
   Object.entries(attrs).forEach(([k,v])=>{if(v===undefined||v===null||v===false)return;if(k==='class')n.className=v;else if(k==='text')n.textContent=v;else if(k.startsWith('on')&&typeof v==='function')n.addEventListener(k.slice(2),v);else if(k==='checked'||k==='disabled'||k==='required')n[k]=Boolean(v);else n.setAttribute(k,String(v));});
@@ -45,7 +44,20 @@ export function table(columns,rows,actions){
   const body=el('tbody',{},rows.map(row=>el('tr',{},columns.map(([,renderer])=>el('td',{},typeof renderer==='function'?renderer(row):fmt(row[renderer]))),actions?el('td',{class:'row-actions'},actions(row)):null)));
   return el('div',{class:'table-scroll'},el('table',{class:'table app-table align-middle'},header,body));
 }
-export function img(value,alt){const source=imageUrl(value);const place=el('div',{class:'course-image placeholder-art'},icon('journal-code'));if(!source)return place;const picture=el('img',{src:source,alt,loading:'lazy',class:'course-image'});picture.onerror=()=>{const filename=source.split('/').pop();const valid=/^(advancejava\.jpg|android\.png|arraycollections\.jpg|ccpp\.jpg|corejava\.jpg|corejavanew\.jpg|python\.png|servletjsp\.jpg|spring\.jpg|springboot\.jpg)$/.test(filename);if(valid&&!picture.dataset.fallback){picture.dataset.fallback='1';picture.src=assetUrl('uploads/'+filename);}else picture.replaceWith(place);};return picture;}
+export function img(value,alt){
+  const sources=courseImageSources(value,alt);
+  const place=el('div',{class:'course-image placeholder-art','aria-label':alt||'Course image unavailable'},icon('journal-code'));
+  const picture=el('img',{alt:alt||'Course',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer',class:'course-image'});
+  let index=0;
+  // Register before setting src. Advance exactly once per failed URL; never loop.
+  picture.addEventListener('error',()=>{
+    index++;
+    if(index<sources.length)picture.src=sources[index];
+    else picture.replaceWith(place);
+  });
+  picture.src=sources[index];
+  return picture;
+}
 export function modal(title,content){const d=el('dialog',{class:'app-dialog'},el('div',{class:'dialog-header'},el('h2',{},title),btn('Close',()=>d.close(),'light','x-lg')),el('div',{class:'dialog-body'},content));d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();return d;}
 export function textDetails(obj,fields){return el('dl',{class:'detail-grid'},fields.map(([label,key,render])=>[el('dt',{},label),el('dd',{},render?render(obj[key]):fmt(obj[key]))]));}
 const memberFields=[{name:'name',label:'Full name',rule:'name',maxLength:100},{name:'email',label:'Email address',type:'email',rule:'email',maxLength:254},{name:'phoneno',label:'Phone number',rule:'phone',maxLength:10},{name:'city',label:'City (optional)',rule:'city',maxLength:100}];

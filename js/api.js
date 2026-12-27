@@ -1,4 +1,5 @@
-import {API_ORIGIN, API_PREFIX, ROLE, loginUrl, assetUrl} from './config.js';
+import {API_ORIGIN, API_PREFIX, ROLE, loginUrl} from './config.js';
+export {imageUrl} from './course-images.js';
 const STORAGE = 'educationcrm.session.v1';
 export class ApiError extends Error {
   constructor(message, status=0, errors={}, retryAfter=0) { super(message); this.status=status; this.errors=errors; this.retryAfter=retryAfter; }
@@ -59,10 +60,4 @@ export async function logoutSession(){
 export function monitorSession(onTick){
   const tick=()=>{const s=getSession();if(!s){clearSession();location.replace(loginUrl(document.body.dataset.role||'STUDENT')+'&expired=1');return;} onTick?.(Math.max(0,Math.ceil((s.expiresAt-Date.now())/1000)));};
   tick(); const id=setInterval(tick,1000);document.addEventListener('visibilitychange',tick);return ()=>{clearInterval(id);document.removeEventListener('visibilitychange',tick);};
-}
-export function imageUrl(value){
-  if(typeof value!=='string'||!value)return '';
-  try{const u=new URL(value,API_ORIGIN);if(u.origin===new URL(API_ORIGIN).origin && /^\/uploads\/[^/]+$/.test(u.pathname)&&!u.search&&!u.hash)return u.href;}catch{}
-  const filename=value.split('/').pop();
-  return /^(advancejava\.jpg|android\.png|arraycollections\.jpg|ccpp\.jpg|corejava\.jpg|corejavanew\.jpg|python\.png|servletjsp\.jpg|spring\.jpg|springboot\.jpg)$/.test(filename)?assetUrl('uploads/'+filename):'';
 }
