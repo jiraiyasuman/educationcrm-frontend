@@ -1,4 +1,4 @@
-import {readForm,validateForm} from './validation.js';
+import {readForm,normalizeForm,validateForm,LIMITS} from './validation.js';
 import {courseImageSources} from './course-images.js';
 export function el(tag,attrs={},...children){
   const n=document.createElement(tag);
@@ -15,26 +15,64 @@ export const empty=(message='No records found.')=>el('div',{class:'empty'},icon(
 export function alertBox(message,kind='danger'){return el('div',{class:'app-alert '+kind,role:kind==='danger'?'alert':'status'},icon(kind==='danger'?'exclamation-circle':kind==='success'?'check-circle':'info-circle'),el('span',{},message));}
 export function errorMessage(e){return e?.status===429?e.message+' Retry in approximately '+(e.retryAfter||60)+' seconds.':e?.message||'Something went wrong.';}
 export function field(def){
-  const {name,label,type='text',rule,value='',options,placeholder,help,readonly=false,maxLength}=def;
+  const {name,label,type='text',rule:configuredRule,value='',options,placeholder,help,readonly=false,maxLength}=def;
+  const rule=configuredRule||(options?'choice':'text');
   const id='f-'+name+'-'+Math.random().toString(36).slice(2,8);
-  const common={id,name,class:'form-control field-input','data-rule':rule,placeholder,readonly:readonly?'readonly':null,maxlength:maxLength,
-  autocomplete:type==='password'?(rule==='loginPassword'?'current-password':'new-password'):name==='email'?'email':name==='phoneno'?'tel':'off','aria-describedby':id+'-err'};
+  const required=!['city','optionalImage','optionalChoice'].includes(rule);
+  const lengths={name:LIMITS.name,city:LIMITS.city,text:LIMITS.text,email:LIMITS.email,phone:LIMITS.phone,password:LIMITS.password,loginPassword:LIMITS.password,orderId:LIMITS.orderId,money:20,discount:20};
+  const human=['name','city','text'].includes(rule);
+  const guidance=help||(human?'English letters and spaces only.':undefined);
+  const common={id,name,class:'form-control field-input','data-rule':rule,placeholder,required,readonly:readonly?'readonly':null,maxlength:maxLength??lengths[rule],
+    autocomplete:type==='password'?(rule==='loginPassword'?'current-password':'new-password'):rule==='email'?'email':rule==='phone'?'tel':'off',
+    'aria-describedby':id+'-err'+(guidance?' '+id+'-help':'')};
   let input;
-  if(options){input=el('select',{...common,class:'form-select field-input'},el('option',{value:''},'Select…'),Object.entries(options).map(([k,v])=>el('option',{value:k},v)));input.value=value;}
+  if(options){input=el('select',{...common,class:'form-select field-input'},el('option',{value:''},rule==='optionalChoice'?'All statuses':'Select…'),Object.entries(options).map(([k,v])=>el('option',{value:k},v)));input.value=value;}
   else if(type==='textarea'){input=el('textarea',{...common,rows:4},value);}
-  else{input=el('input',{...common,type,value:type==='file'?undefined:value,accept:type==='file'?'image/png,image/jpeg':undefined,inputmode:rule==='phone'?'numeric':rule==='money'||rule==='discount'?'decimal':undefined});}
-  return el('div',{class:'form-field'},el('label',{for:id,class:'form-label'},label),input,help?el('small',{class:'field-help'},help):null,el('div',{id:id+'-err',class:'field-error','aria-live':'polite'}));
+  else{input=el('input',{...common,type,value:type==='file'?undefined:value,accept:type==='file'?'image/png,image/jpeg':undefined,
+    inputmode:rule==='phone'?'numeric':rule==='money'||rule==='discount'?'decimal':rule==='email'?'email':undefined,
+    min:rule==='futureDate'?new Date().toISOString().slice(0,10):undefined,
+    pattern:human?'[A-Za-z ]*':rule==='phone'?'[0-9]{10}':undefined});}
+  return el('div',{class:'form-field'},el('label',{for:id,class:'form-label'},label+(required?' *':'')),input,
+    guidance?el('small',{id:id+'-help',class:'field-help'},guidance):null,el('div',{id:id+'-err',class:'field-error','aria-live':'polite'}));
+}
+function showFieldError(input,err){
+  input.classList.toggle('is-invalid',Boolean(err));
+  input.setAttribute('aria-invalid',err?'true':'false');
+  const e=input.parentElement?.querySelector('.field-error');if(e)e.textContent=err||'';
 }
 export function showErrors(form,errors={}){
-  for(const input of form.elements){if(!input.name)continue;const err=errors[input.name];input.classList.toggle('is-invalid',Boolean(err));input.setAttribute('aria-invalid',err?'true':'false');const e=input.parentElement.querySelector('.field-error');if(e)e.textContent=err||'';}
+  for(const input of form.elements){if(input.name)showFieldError(input,errors[input.name]);}
 }
 export function form(fields,onSubmit,{label='Save changes',success,columns=1}={}){
+  const definitions=fields.map(d=>({...d,rule:d.rule||(d.options?'choice':'text')}));
   const box=el('div',{class:'form-message','aria-live':'polite'});
   const submit=el('button',{type:'submit',class:'btn app-btn btn-primary'},label);
-  const f=el('form',{novalidate:true,class:'app-form'},box,el('div',{class:'fields-grid columns-'+columns},fields.map(field)),el('div',{class:'form-actions'},submit));
-  f.addEventListener('submit',async ev=>{ev.preventDefault();if(submit.disabled)return;box.replaceChildren();const values=readForm(f);const errors=validateForm(f,values);showErrors(f,errors);if(Object.keys(errors).length){f.querySelector('.is-invalid')?.focus();return;}submit.disabled=true;submit.textContent='Please wait…';
+  const f=el('form',{novalidate:true,class:'app-form'},box,el('div',{class:'fields-grid columns-'+columns},definitions.map(field)),el('div',{class:'form-actions'},submit));
+  const touched=new Set();
+  let attempted=false;
+  // input covers typing, paste and drag/drop; change covers selects and files;
+  // focusout also checks required fields left blank.
+  const live=ev=>{
+    const input=ev.target;
+    if(!input.name||!input.dataset?.rule)return;
+    touched.add(input.name);
+    const errors=validateForm(f,readForm(f),definitions);
+    for(const control of f.elements){
+      if(control.name&&(attempted||touched.has(control.name)||control.classList.contains('is-invalid')))
+        showFieldError(control,errors[control.name]);
+    }
+  };
+  for(const event of ['input','change','focusout'])f.addEventListener(event,live);
+  f.addEventListener('reset',()=>{touched.clear();attempted=false;showErrors(f);box.replaceChildren();});
+  f.addEventListener('submit',async ev=>{
+    ev.preventDefault();if(submit.disabled)return;attempted=true;box.replaceChildren();
+    const raw=readForm(f);const errors=validateForm(f,raw,definitions);showErrors(f,errors);
+    if(Object.keys(errors).length){box.replaceChildren(alertBox('Please correct the highlighted fields.'));f.querySelector('.is-invalid')?.focus();return;}
+    const values=normalizeForm(f,raw);
+    submit.disabled=true;submit.textContent='Please wait…';
     try{await onSubmit(values,f);if(success)box.replaceChildren(alertBox(success,'success'));}
-    catch(e){showErrors(f,e?.errors||{});box.replaceChildren(alertBox(errorMessage(e)));}finally{submit.disabled=false;submit.textContent=label;}
+    catch(e){showErrors(f,e?.errors||{});box.replaceChildren(alertBox(errorMessage(e)));}
+    finally{submit.disabled=false;submit.textContent=label;}
   });
   return f;
 }

@@ -25,6 +25,6 @@ if(mode==='login'){
  // Gmail API sends a URL fragment, not query parameters. Remove immediately from the address bar.
  const params=new URLSearchParams(location.hash.slice(1)),token=params.get('token');role=roleOf(params.get('role'));history.replaceState(null,'',location.pathname);
  root.append(...heading('Choose a new password','Reset links are valid for 15 minutes.'));
- if(!role||!token||!/^[A-Za-z0-9_-]{43}$/.test(token))root.append(alertBox('This reset link is invalid or incomplete.'),link('Request a new reset link',templateUrl('forgot-password.html')));
+ if(!role||!token||token.length!==43||!/^[A-Za-z0-9_-]{43}$/.test(token))root.append(alertBox('This reset link is invalid or incomplete.'),link('Request a new reset link',templateUrl('forgot-password.html')));
  else root.append(form([{name:'password',label:'New password',type:'password',rule:'password',help:'At least 12 characters, maximum 72 UTF-8 bytes.'}],async(v,f)=>{await request('/'+role.toLowerCase()+'/reset-password',{method:'POST',body:{token,password:v.password},publicRequest:true});if(getSession()?.role===role)clearSession();f.reset();f.replaceChildren(alertBox('Password updated. Sign in with your new password.','success'),link('Continue to sign in',loginUrl(role)));},{label:'Update password'}));
 }
